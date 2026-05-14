@@ -1,0 +1,11 @@
+_build/
+.rebar3/
+*.beam
+erl_crash.dump
+rebar3.crashdump
+.DS_Store
+priv/lz4_nif.so
+priv/lz4_nif.dylib
+*.o
+logs/
+doc/
