@@ -28,7 +28,37 @@
 
 #include "lz4/lz4.h"
 
+/* Inputs above this are handed to a dirty CPU scheduler. Matches torque's
+   convention (20 KB). Smaller inputs run inline and report their cost
+   via enif_consume_timeslice instead. */
 #define LZ4_NIF_DIRTY_THRESHOLD (20 * 1024)
+
+/* Cost model for the inline path's reduction accounting.
+ *
+ * BYTES_PER_REDUCTION estimates how many input bytes LZ4 processes per
+ * BEAM reduction. LZ4_compress_default is ~500 MB/s on a modern x86
+ * core; with a default timeslice of ~1ms = 4000 reductions that's
+ * roughly 125 bytes/reduction. We round down to 100 to overstate the
+ * cost slightly (more conservative scheduling, fairer to other
+ * processes). Decompression is faster (~2 GB/s) but reuses the same
+ * constant to keep things simple -- the upper bound on slack is
+ * acceptable.
+ *
+ * REDUCTION_COUNT is the BEAM timeslice budget (since OTP 23: 4000).
+ * Matches torque's REDUCTION_COUNT. */
+#define LZ4_NIF_BYTES_PER_REDUCTION 100
+#define LZ4_NIF_REDUCTION_COUNT     4000
+
+/* Returns a timeslice percentage in [1, 100] proportional to bytes
+   processed. Mirrors torque's timeslice_percent helper. */
+static inline int
+timeslice_percent(size_t bytes) {
+    size_t reds = bytes / LZ4_NIF_BYTES_PER_REDUCTION;
+    long pct = (long)((reds * 100) / LZ4_NIF_REDUCTION_COUNT);
+    if (pct < 1)   pct = 1;
+    if (pct > 100) pct = 100;
+    return (int)pct;
+}
 
 /* ---- atoms cached at load time -------------------------------------- */
 
@@ -97,6 +127,7 @@ compress_impl(ErlNifEnv *env, int argc, const ERL_NIF_TERM argv[]) {
         return make_error(env, atom_alloc_failed);
     }
 
+    enif_consume_timeslice(env, timeslice_percent(in.size));
     return enif_make_tuple2(env, atom_ok, enif_make_binary(env, &out));
 }
 
@@ -164,6 +195,7 @@ uncompress_impl(ErlNifEnv *env, int argc, const ERL_NIF_TERM argv[]) {
         return make_error(env, atom_decompress_failed);
     }
 
+    enif_consume_timeslice(env, timeslice_percent((size_t)orig_size));
     return enif_make_tuple2(env, atom_ok, enif_make_binary(env, &out));
 }
 
