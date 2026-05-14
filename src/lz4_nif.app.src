@@ -1,6 +1,6 @@
 {application, lz4_nif, [
   {description, "Erlang NIF wrapper around the LZ4 block-format codec"},
-  {vsn, "0.1.0"},
+  {vsn, "0.1.1"},
   {registered, []},
   {applications, [kernel, stdlib]},
   {env, []},

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.1
+
+### Fixed
+
+- Docstrings in `src/lz4_nif.erl` used markdown-style matching
+  backticks (`` `text` ``) which edoc parses as an unterminated
+  inline-code quote. The package itself published cleanly in 0.1.0,
+  but the `edoc_doclet_chunks` step that emits binary `-doc` chunks
+  for `m:Module.help/1` lookups errored out. Rewritten to edoc-native
+  syntax (`` `text' `` — backtick + apostrophe) so chunks generate
+  cleanly. No source or API changes.
+
 ## 0.1.0
 
 Initial release.
